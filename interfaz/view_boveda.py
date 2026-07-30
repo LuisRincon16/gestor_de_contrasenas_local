@@ -1,0 +1,122 @@
+"""
+interfaz/vista_boveda.py
+
+Pantalla principal, una vez que la boveda ya esta desbloqueada: muestra
+la lista de credenciales guardadas y permite agregar, editar y eliminar.
+"""
+
+import tkinter as tk
+from tkinter import ttk, messagebox
+
+from .dialogos import DialogoCredencial
+from .estilos import COLORES
+
+
+class VistaBoveda(tk.Frame):
+    def __init__(self, ventana_principal, boveda):
+        super().__init__(ventana_principal, bg=COLORES["fondo"])
+        self.ventana_principal = ventana_principal
+        self.boveda = boveda
+        self.contrasenas_visibles = False
+
+        contenido = ttk.Frame(self, style="Fondo.TFrame", padding=24)
+        contenido.pack(fill="both", expand=True)
+
+        barra_superior = ttk.Frame(contenido, style="Fondo.TFrame")
+        barra_superior.pack(fill="x", pady=(0, 18))
+        ttk.Label(barra_superior, text="🔑 Mis credenciales", style="Titulo.TLabel").pack(side="left")
+        ttk.Button(barra_superior, text="Cerrar sesión", style="Secundario.TButton", command=self._cerrar_sesion).pack(side="right")
+        ttk.Button(barra_superior, text="Guardar ahora", style="Primario.TButton", command=self._guardar).pack(side="right", padx=8)
+
+        marco_tabla = ttk.Frame(contenido, style="Tarjeta.TFrame", padding=1)
+        marco_tabla.pack(fill="both", expand=True)
+
+        columnas = ("sitio", "usuario", "contrasena")
+        self.tabla = ttk.Treeview(
+            marco_tabla, columns=columnas, show="headings", selectmode="browse", style="Boveda.Treeview"
+        )
+        self.tabla.heading("sitio", text="Sitio")
+        self.tabla.heading("usuario", text="Usuario")
+        self.tabla.heading("contrasena", text="Contraseña")
+        self.tabla.column("sitio", width=240)
+        self.tabla.column("usuario", width=240)
+        self.tabla.column("contrasena", width=160)
+        self.tabla.pack(fill="both", expand=True, padx=1, pady=1)
+        self.tabla.bind("<Double-1>", lambda evento: self._editar_seleccionada())
+        self.tabla.tag_configure("par", background=COLORES["fondo"])
+        self.tabla.tag_configure("impar", background=COLORES["tarjeta"])
+
+        barra_botones = ttk.Frame(contenido, style="Fondo.TFrame")
+        barra_botones.pack(fill="x", pady=(18, 0))
+        ttk.Button(barra_botones, text="＋ Agregar", style="Primario.TButton", command=self._agregar).pack(side="left")
+        ttk.Button(barra_botones, text="Editar", style="Secundario.TButton", command=self._editar_seleccionada).pack(side="left", padx=8)
+        ttk.Button(barra_botones, text="Eliminar", style="Peligro.TButton", command=self._eliminar_seleccionada).pack(side="left")
+        ttk.Button(
+            barra_botones, text="👁  Mostrar/Ocultar contraseñas", style="Texto.TButton", command=self._alternar_contrasenas
+        ).pack(side="right")
+
+        self._actualizar_tabla()
+
+    # ------------------------------------------------------------------
+
+    def _actualizar_tabla(self):
+        self.tabla.delete(*self.tabla.get_children())
+        for indice, credencial in enumerate(self.boveda.listar_credenciales()):
+            contrasena_mostrada = credencial.contrasena if self.contrasenas_visibles else "•" * 8
+            etiqueta = "par" if indice % 2 == 0 else "impar"
+            self.tabla.insert(
+                "", "end", iid=credencial.id,
+                values=(credencial.sitio, credencial.usuario, contrasena_mostrada),
+                tags=(etiqueta,),
+            )
+
+    def _alternar_contrasenas(self):
+        self.contrasenas_visibles = not self.contrasenas_visibles
+        self._actualizar_tabla()
+
+    def _id_seleccionado(self):
+        seleccion = self.tabla.selection()
+        return seleccion[0] if seleccion else None
+
+    # ------------------------------------------------------------------
+
+    def _agregar(self):
+        dialogo = DialogoCredencial(self)
+        if dialogo.resultado:
+            self.boveda.agregar_credencial(**dialogo.resultado)
+            self._actualizar_tabla()
+
+    def _editar_seleccionada(self):
+        id_credencial = self._id_seleccionado()
+        if not id_credencial:
+            messagebox.showinfo("Sin selección", "Selecciona una credencial primero.")
+            return
+        credencial = self.boveda.obtener_credencial(id_credencial)
+        dialogo = DialogoCredencial(self, credencial=credencial)
+        if dialogo.resultado:
+            self.boveda.actualizar_credencial(id_credencial, **dialogo.resultado)
+            self._actualizar_tabla()
+
+    def _eliminar_seleccionada(self):
+        id_credencial = self._id_seleccionado()
+        if not id_credencial:
+            messagebox.showinfo("Sin selección", "Selecciona una credencial primero.")
+            return
+        if messagebox.askyesno("Confirmar", "¿Eliminar esta credencial?"):
+            self.boveda.eliminar_credencial(id_credencial)
+            self._actualizar_tabla()
+
+    # ------------------------------------------------------------------
+
+    def _guardar(self):
+        try:
+            self.boveda.guardar()
+            messagebox.showinfo("Guardado", "Los cambios se guardaron correctamente en info.enc.")
+        except Exception as error:
+            messagebox.showerror("Error al guardar", str(error))
+
+    def _cerrar_sesion(self):
+        if messagebox.askyesno("Cerrar sesión", "¿Guardar cambios y cerrar sesión?"):
+            self._guardar()
+            self.boveda.bloquear()
+            self.ventana_principal.mostrar_inicio()
