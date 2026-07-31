@@ -7,6 +7,7 @@ guarda la referencia a la boveda mientras dura el programa abierto.
 """
 
 import ctypes
+import json
 import os
 import sys
 import tkinter as tk
@@ -24,6 +25,7 @@ from .estilos import aplicar_estilos, establecer_modo, modo_oscuro_activo, COLOR
 _CARPETA_RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CARPETA_DATOS = os.path.join(_CARPETA_RAIZ, "datos")
 RUTA_BOVEDA = os.path.join(CARPETA_DATOS, "info.enc")
+RUTA_PREFERENCIAS = os.path.join(CARPETA_DATOS, "preferencias.json")
 
 # Minutos de inactividad (sin mover el mouse ni tocar el teclado) antes
 # de bloquear automaticamente la boveda. Cambia este numero si quieres
@@ -60,6 +62,7 @@ class App(tk.Tk):
         self.geometry(f"{ANCHO_VENTANA}x{ALTO_VENTANA}")
         self.minsize(MIN_ANCHO_VENTANA, MIN_ALTO_VENTANA)
 
+        establecer_modo(self._cargar_modo_guardado())
         aplicar_estilos(self)
         self.configure(bg=COLORES["fondo"])
         self._centrar_ventana()
@@ -129,6 +132,7 @@ class App(tk.Tk):
     def _alternar_tema(self):
         establecer_modo(not modo_oscuro_activo())
         aplicar_estilos(self)
+        self._guardar_modo_guardado()
         self.configure(bg=COLORES["fondo"])
         self.barra_tema.configure(bg=COLORES["fondo"])
         self._actualizar_texto_boton_tema()
@@ -174,8 +178,35 @@ class App(tk.Tk):
         )
 
     # ------------------------------------------------------------------
+    # Preferencias locales
+    # ------------------------------------------------------------------
+
+    def _cargar_modo_guardado(self):
+        try:
+            with open(RUTA_PREFERENCIAS, "r", encoding="utf-8") as archivo:
+                datos = json.load(archivo)
+        except (FileNotFoundError, OSError, json.JSONDecodeError):
+            return False
+
+        return datos.get("modo") == "oscuro"
+
+    def _guardar_modo_guardado(self):
+        try:
+            os.makedirs(CARPETA_DATOS, exist_ok=True)
+            with open(RUTA_PREFERENCIAS, "w", encoding="utf-8") as archivo:
+                json.dump(
+                    {"modo": "oscuro" if modo_oscuro_activo() else "claro"},
+                    archivo,
+                    ensure_ascii=False,
+                    indent=2,
+                )
+        except OSError as error:
+            messagebox.showwarning("Preferencia no guardada", f"No se pudo guardar el modo visual:\n{error}")
+
+    # ------------------------------------------------------------------
 
     def _al_cerrar(self):
+        self._guardar_modo_guardado()
         if self.boveda.esta_desbloqueada():
             try:
                 self.boveda.guardar()

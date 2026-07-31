@@ -12,12 +12,19 @@ from back.boveda import ErrorContrasenaIncorrecta
 from .estilos import COLORES
 
 
+INTENTOS_ANTES_DE_ESPERA = 3
+SEGUNDOS_ESPERA = 20
+
+
 class VistaInicio(tk.Frame):
     def __init__(self, ventana_principal, creando, al_ingresar):
         super().__init__(ventana_principal, bg=COLORES["fondo"])
         self.ventana_principal = ventana_principal
         self.creando = creando
         self.al_ingresar = al_ingresar
+        self._intentos_fallidos = 0
+        self._bloqueo_temporal = False
+        self._temporizador_reactivacion = None
 
         # Tarjeta blanca centrada sobre el fondo gris, con el formulario.
         tarjeta = ttk.Frame(self, style="Tarjeta.TFrame", padding=40)
@@ -55,11 +62,19 @@ class VistaInicio(tk.Frame):
             self.entrada_confirmar.pack(pady=(6, 22), ipady=3)
 
         texto_boton = "Crear bóveda" if creando else "Ingresar"
-        ttk.Button(tarjeta, text=texto_boton, style="Primario.TButton", command=self._enviar).pack(fill="x", pady=(4, 0), ipady=2)
+        self.boton_enviar = ttk.Button(tarjeta, text=texto_boton, style="Primario.TButton", command=self._enviar)
+        self.boton_enviar.pack(fill="x", pady=(4, 0), ipady=2)
 
         self.entrada_contrasena.bind("<Return>", lambda evento: self._enviar())
 
+    def destroy(self):
+        self._cancelar_bloqueo_temporal()
+        super().destroy()
+
     def _enviar(self):
+        if self._bloqueo_temporal:
+            return
+
         contrasena = self.var_contrasena.get()
 
         if not contrasena:
@@ -82,13 +97,52 @@ class VistaInicio(tk.Frame):
             try:
                 self.ventana_principal.boveda.desbloquear(contrasena)
             except ErrorContrasenaIncorrecta:
-                messagebox.showerror(
-                    "Contraseña incorrecta",
-                    "La contraseña ingresada es incorrecta, o el archivo info.enc\n"
-                    "fue modificado.",
-                )
+                self._registrar_intento_fallido()
                 return
             except Exception as error:
                 messagebox.showerror("Error", f"No se pudo abrir la bóveda:\n{error}")
                 return
+            self._cancelar_bloqueo_temporal()
             self.al_ingresar()
+
+    def _registrar_intento_fallido(self):
+        self._intentos_fallidos += 1
+        if self._intentos_fallidos < INTENTOS_ANTES_DE_ESPERA:
+            messagebox.showerror(
+                "Contraseña incorrecta",
+                "La contraseña ingresada es incorrecta, o el archivo info.enc\n"
+                "fue modificado.",
+            )
+            return
+
+        messagebox.showwarning(
+            "Demasiados intentos",
+            f"Se bloquearon temporalmente los intentos de acceso durante {SEGUNDOS_ESPERA} segundos.",
+        )
+        self._iniciar_bloqueo_temporal()
+
+    def _iniciar_bloqueo_temporal(self):
+        if self._bloqueo_temporal:
+            return
+
+        self._bloqueo_temporal = True
+        self.entrada_contrasena.configure(state="disabled")
+        self.boton_enviar.configure(state="disabled")
+        if not self.creando:
+            self._temporizador_reactivacion = self.after(
+                SEGUNDOS_ESPERA * 1000, self._finalizar_bloqueo_temporal
+            )
+
+    def _cancelar_bloqueo_temporal(self):
+        if self._temporizador_reactivacion is not None:
+            self.after_cancel(self._temporizador_reactivacion)
+            self._temporizador_reactivacion = None
+
+        self._bloqueo_temporal = False
+        self._intentos_fallidos = 0
+        self.entrada_contrasena.configure(state="normal")
+        self.boton_enviar.configure(state="normal")
+
+    def _finalizar_bloqueo_temporal(self):
+        self._temporizador_reactivacion = None
+        self._cancelar_bloqueo_temporal()
