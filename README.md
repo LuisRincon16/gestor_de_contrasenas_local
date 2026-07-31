@@ -11,6 +11,13 @@ protegido con una contraseña maestra.
 - Tkinter (viene incluido con la instalación estándar de Python en
   Windows/Mac; en Linux puede requerir instalar el paquete del sistema,
   por ejemplo `sudo apt install python3-tk` en Ubuntu/Debian)
+- Las siguientes librerías de Python (se instalan con `pip`), listadas en `requiremets.txt`:
+  - `argon2-cffi>=23.1.0` — deriva la llave a partir de la contraseña
+    maestra (Argon2id).
+  - `pycryptodome>=3.20.0` — cifra y descifra el contenido de la bóveda
+    (AES-256-GCM).
+  - `customtkinter>=5.2.2` — componentes de interfaz usados en la vista
+    principal.
 
 ## Instalación
 
@@ -37,28 +44,29 @@ python main.py
 
 ```
 gestor_contrasenas/
-├── principal.py                 # Punto de entrada
-├── nucleo/
-│   ├── criptografia.py           # Argon2id (derivar llave) + AES-GCM (cifrar)
+├── main.py                       # Punto de entrada
+├── back/
+│   ├── cripto.py                 # Argon2id (derivar llave) + AES-GCM (cifrar)
 │   ├── archivo_boveda.py         # Armar/leer los bytes de info.enc
 │   ├── boveda.py                 # Coordina todo: sesión + operaciones CRUD
-│   ├── modelos.py                # Clase Credencial
+│   ├── models.py                 # Clase Credencial
 │   └── generador_contrasenas.py  # Generador de contraseñas seguras
 ├── interfaz/
-│   ├── aplicacion.py             # Ventana principal
-│   ├── vista_inicio.py           # Crear bóveda / iniciar sesión
-│   ├── vista_boveda.py           # Lista + CRUD de credenciales
-│   └── dialogos.py               # Ventana de credencial + generador
+│   ├── app.py                    # Ventana principal
+│   ├── view_inicio.py            # Crear bóveda / iniciar sesión
+│   ├── view_boveda.py            # Lista + CRUD de credenciales
+│   ├── dialogos.py               # Ventana de credencial + generador
+│   └── estilos.py                # Colores, fuentes y estilos ttk (modo claro/oscuro)
 ├── datos/
-│   └── info.enc                  # Se genera al ejecutar el programa
-├── pruebas/                      # Reservado para pruebas automatizadas
-└── requisitos.txt
+│   ├── info.enc                  # Se genera al ejecutar el programa
+│   └── preferencias.json         # Guarda si el modo oscuro está activo
+└── requiremets.txt
 ```
 
 **Cómo se comunican los módulos:** la interfaz nunca cifra, descifra, ni
-toca el archivo directamente. Siempre pasa por `nucleo/boveda.py`, que a
-su vez usa `nucleo/criptografia.py` para la parte criptográfica y
-`nucleo/archivo_boveda.py` para leer/escribir los bytes del archivo. Así
+toca el archivo directamente. Siempre pasa por `back/boveda.py`, que a
+su vez usa `back/cripto.py` para la parte criptográfica y
+`back/archivo_boveda.py` para leer/escribir los bytes del archivo. Así
 toda la criptografía queda concentrada en un solo lugar, fácil de revisar
 y explicar.
 
@@ -79,7 +87,7 @@ y explicar.
 | `paralelismo` | 4 | Hilos en paralelo |
 
 Estos parámetros **no son secretos**: se guardan en texto plano dentro de
-`info.enc` junto con la sal, porque son necesarios para volver a calcular
+`info.enc` junto con el salt, porque son necesarios para volver a calcular
 exactamente la misma llave con la misma contraseña maestra. Guardarlos
 explícitamente (en vez de dejarlos fijos en el código) permite también
 endurecerlos en el futuro sin dañar bóvedas que ya existan.
@@ -89,7 +97,7 @@ endurecerlos en el futuro sin dañar bóvedas que ya existan.
 | Campo | Tamaño |
 |:---:|:---:|
 | `encabezado` (`b"PMV1"`) | 4 bytes |
-| `sal` | 16 bytes |
+| `salt` | 16 bytes |
 | `costo_tiempo` | 4 bytes |
 | `costo_memoria` | 4 bytes |
 | `paralelismo` | 1 byte |
@@ -98,28 +106,44 @@ endurecerlos en el futuro sin dañar bóvedas que ya existan.
 | `texto_cifrado` | el resto del archivo |
 
 El `nonce` de AES-GCM se genera de nuevo (con un generador aleatorio
-seguro) cada vez que se guarda la bóveda; la `sal` de Argon2id se genera
+seguro) cada vez que se guarda la bóveda; el `salt` de Argon2id se genera
 una única vez, al crear la bóveda, y se queda igual mientras esa
 contraseña maestra siga siendo la misma.
 
-## Flujo de ejecución (resumen)
+## Funcionalidades de la interfaz
+
+Además del flujo básico de crear/desbloquear la bóveda y el CRUD de
+credenciales, el programa incluye:
+
+- **Modo claro / oscuro**, con la preferencia guardada en
+  `datos/preferencias.json` para recordarla entre ejecuciones.
+- **Búsqueda** de credenciales por sitio o usuario, tanto en la barra
+  superior de la vista principal como al buscar mediante `back/boveda.py`.
+- **Generador de contraseñas seguras** integrado en el formulario de
+  credencial (longitud y tipos de caracteres configurables).
+- **Mostrar/ocultar contraseñas** en la tabla, y copiar la contraseña de
+  una credencial al portapapeles con doble clic o con el botón
+  correspondiente; el portapapeles se limpia solo a los 20 segundos.
+- **Bloqueo automático por inactividad**: si pasan 5 minutos sin
+  actividad del mouse o el teclado, la sesión se guarda y se bloquea
+  sola.
+- **Bloqueo temporal tras intentos fallidos**: después de 3 intentos
+  seguidos con la contraseña maestra incorrecta, el formulario de
+  inicio de sesión se deshabilita durante 20 segundos.
+
+## Resumen del flujo de ejecución
 
 1. **Primera vez:** el usuario define su contraseña maestra → se genera
-   una sal aleatoria → se deriva la llave con Argon2id → se cifra una
+   un salt aleatorio → se deriva la llave con Argon2id → se cifra una
    bóveda vacía con AES-GCM → se guarda `info.enc`.
 2. **Inicio de sesión:** se lee `info.enc`, se deriva la llave con la
-   contraseña ingresada más la sal guardada → se intenta descifrar. Si
+   contraseña ingresada más el salt guardado → se intenta descifrar. Si
    falla (contraseña incorrecta o archivo alterado), se rechaza el
    acceso.
 3. **Uso del gestor:** todas las operaciones de agregar/editar/eliminar
    ocurren en memoria mientras la sesión está abierta.
 4. **Guardado:** se convierten las credenciales a JSON, se genera un
    nonce nuevo, se cifra con AES-GCM y se sobrescribe `info.enc`
-   (conservando la misma sal y los mismos parámetros de Argon2id).
-
-## Estado actual
-
-Este proyecto contiene toda la lógica funcional (criptografía, formato
-del archivo, operaciones CRUD e interfaz gráfica). La carpeta `pruebas/`
-está reservada para pruebas automatizadas, que se agregarán en una
-siguiente etapa.
+   (conservando el mismo salt y los mismos parámetros de Argon2id). Esto
+   ocurre al hacer clic en "Guardar ahora", al cerrar sesión, al cerrar
+   la ventana, y automáticamente al bloquearse por inactividad.
