@@ -122,7 +122,7 @@ class DialogoGeneradorContrasenas(tk.Toplevel):
             contenedor, text="Generar contraseña segura", style="TituloTarjeta.TLabel", font=("Segoe UI", 14, "bold")
         ).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 16))
 
-        self.var_longitud = tk.IntVar(value=16)
+        self.var_longitud = tk.IntVar(value=24)
         self.var_mayusculas = tk.BooleanVar(value=True)
         self.var_minusculas = tk.BooleanVar(value=True)
         self.var_numeros = tk.BooleanVar(value=True)
@@ -130,7 +130,7 @@ class DialogoGeneradorContrasenas(tk.Toplevel):
         self.var_vista_previa = tk.StringVar(value="")
 
         ttk.Label(contenedor, text="LONGITUD", style="CampoTitulo.TLabel").grid(row=1, column=0, sticky="w", pady=(0, 4))
-        ttk.Spinbox(contenedor, from_=4, to=64, textvariable=self.var_longitud, width=6).grid(
+        ttk.Spinbox(contenedor, from_=8, to=64, textvariable=self.var_longitud, width=6).grid(
             row=1, column=1, sticky="e", pady=(0, 4)
         )
 

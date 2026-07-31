@@ -114,6 +114,19 @@ class Boveda:
     def obtener_credencial(self, id_credencial):
         return self.credenciales[id_credencial]
 
+    def buscar_credenciales(self, texto):
+        """Busca credenciales cuyo sitio o usuario contengan `texto`
+        (sin importar mayusculas/minusculas). Devuelve una lista
+        ordenada por sitio, igual que listar_credenciales()."""
+        texto = texto.strip().lower()
+        if not texto:
+            return self.listar_credenciales()
+        return [
+            credencial
+            for credencial in self.listar_credenciales()
+            if texto in credencial.sitio.lower() or texto in credencial.usuario.lower()
+        ]
+
     def agregar_credencial(self, sitio, usuario, contrasena, notas=""):
         credencial = Credencial(sitio=sitio, usuario=usuario, contrasena=contrasena, notas=notas)
         self.credenciales[credencial.id] = credencial
