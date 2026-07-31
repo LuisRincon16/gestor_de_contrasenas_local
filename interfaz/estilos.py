@@ -50,6 +50,23 @@ FUENTE = "Segoe UI"
 # actualizados despues de cambiar de modo.
 COLORES = dict(PALETA_CLARA)
 _modo_actual = "claro"
+_DPI_BASE = 96.0
+
+
+def _obtener_escala_interfaz(ventana):
+    try:
+        dpi = float(ventana.winfo_fpixels("1i"))
+    except Exception:
+        return 1.0
+
+    if dpi <= 0:
+        return 1.0
+
+    return max(1.0, dpi / _DPI_BASE)
+
+
+def _escalar_tupla(valores, escala):
+    return tuple(max(1, round(valor * escala)) for valor in valores)
 
 
 def modo_oscuro_activo():
@@ -74,6 +91,9 @@ def aplicar_estilos(ventana):
     COLORES."""
     ventana.configure(bg=COLORES["fondo"])
 
+    escala = _obtener_escala_interfaz(ventana)
+    ventana.tk.call("tk", "scaling", (96.0 * escala) / 72.0)
+
     estilo = ttk.Style(ventana)
     # "clam" es el tema que mejor permite personalizar colores de
     # botones, bordes y encabezados de tabla en todas las plataformas.
@@ -93,28 +113,28 @@ def aplicar_estilos(ventana):
 
     # ---- Botones -------------------------------------------------------------
     estilo.configure("Primario.TButton", background=COLORES["primario"], foreground=COLORES["blanco"],
-                      font=(FUENTE, 10, "bold"), padding=(16, 10), borderwidth=0, focusthickness=0)
+                      font=(FUENTE, 10, "bold"), padding=_escalar_tupla((16, 10), escala), borderwidth=0, focusthickness=0)
     estilo.map("Primario.TButton",
                background=[("active", COLORES["primario_oscuro"]), ("pressed", COLORES["primario_oscuro"])])
 
     estilo.configure("Secundario.TButton", background=COLORES["tarjeta"], foreground=COLORES["primario"],
-                      font=(FUENTE, 10, "bold"), padding=(14, 9), borderwidth=1, relief="solid", focusthickness=0)
+                      font=(FUENTE, 10, "bold"), padding=_escalar_tupla((14, 9), escala), borderwidth=1, relief="solid", focusthickness=0)
     estilo.map("Secundario.TButton",
                background=[("active", COLORES["primario_claro"])],
                bordercolor=[("!disabled", COLORES["primario"])])
 
     estilo.configure("Peligro.TButton", background=COLORES["peligro"], foreground=COLORES["blanco"],
-                      font=(FUENTE, 10, "bold"), padding=(14, 9), borderwidth=0, focusthickness=0)
+                      font=(FUENTE, 10, "bold"), padding=_escalar_tupla((14, 9), escala), borderwidth=0, focusthickness=0)
     estilo.map("Peligro.TButton",
                background=[("active", COLORES["peligro_oscuro"]), ("pressed", COLORES["peligro_oscuro"])])
 
     estilo.configure("Texto.TButton", background=COLORES["fondo"], foreground=COLORES["texto_secundario"],
-                      font=(FUENTE, 9, "bold"), padding=(10, 8), borderwidth=0, focusthickness=0)
+                      font=(FUENTE, 9, "bold"), padding=_escalar_tupla((10, 8), escala), borderwidth=0, focusthickness=0)
     estilo.map("Texto.TButton", foreground=[("active", COLORES["primario"])])
 
     # ---- Boton flotante de alternar tema (esquina) --------------------------
     estilo.configure("Tema.TButton", background=COLORES["fondo"], foreground=COLORES["texto"],
-                      font=(FUENTE, 9, "bold"), padding=(10, 6), borderwidth=1, relief="solid",
+                      font=(FUENTE, 9, "bold"), padding=_escalar_tupla((10, 6), escala), borderwidth=1, relief="solid",
                       focusthickness=0)
     estilo.map("Tema.TButton",
                background=[("active", COLORES["primario_claro"])],
@@ -124,20 +144,20 @@ def aplicar_estilos(ventana):
     color_campo = COLORES["tarjeta"] if modo_oscuro_activo() else COLORES["blanco"]
     estilo.configure("TEntry", fieldbackground=color_campo, foreground=COLORES["texto"],
                       bordercolor=COLORES["borde"], lightcolor=COLORES["borde"], darkcolor=COLORES["borde"],
-                      borderwidth=1, padding=8, font=(FUENTE, 10), insertcolor=COLORES["texto"])
+                      borderwidth=1, padding=_escalar_tupla((8, 8), escala), font=(FUENTE, 10), insertcolor=COLORES["texto"])
     estilo.map("TEntry", bordercolor=[("focus", COLORES["primario"])])
 
     estilo.configure("TSpinbox", fieldbackground=color_campo, foreground=COLORES["texto"],
-                      padding=6, font=(FUENTE, 10))
+                      padding=_escalar_tupla((6, 6), escala), font=(FUENTE, 10))
 
     estilo.configure("TCheckbutton", background=COLORES["tarjeta"], foreground=COLORES["texto"], font=(FUENTE, 10))
     estilo.map("TCheckbutton", background=[("active", COLORES["tarjeta"])])
 
     # ---- Tabla de credenciales --------------------------------------------------
     estilo.configure("Boveda.Treeview", background=COLORES["tarjeta"], fieldbackground=COLORES["tarjeta"],
-                      foreground=COLORES["texto"], rowheight=34, borderwidth=0, font=(FUENTE, 10))
+                      foreground=COLORES["texto"], rowheight=max(28, round(34 * escala)), borderwidth=0, font=(FUENTE, 10))
     estilo.configure("Boveda.Treeview.Heading", background=COLORES["primario"], foreground=COLORES["blanco"],
-                      font=(FUENTE, 10, "bold"), relief="flat", padding=(10, 8))
+                      font=(FUENTE, 10, "bold"), relief="flat", padding=_escalar_tupla((10, 8), escala))
     estilo.map("Boveda.Treeview.Heading", background=[("active", COLORES["primario_oscuro"])])
     estilo.map("Boveda.Treeview",
                background=[("selected", COLORES["primario_claro"])],

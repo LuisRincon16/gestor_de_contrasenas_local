@@ -7,10 +7,11 @@ Para ejecutar el programa:
     python principal.py
 """
 
-from interfaz.app import App
+from interfaz.app import App, habilitar_dpi_alto_en_windows
 
 
 def main():
+    habilitar_dpi_alto_en_windows()
     app = App()
     app.mainloop()
 

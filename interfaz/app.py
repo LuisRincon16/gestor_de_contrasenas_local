@@ -6,7 +6,9 @@ boveda, iniciar sesion, o la vista principal con las credenciales) y
 guarda la referencia a la boveda mientras dura el programa abierto.
 """
 
+import ctypes
 import os
+import sys
 import tkinter as tk
 from tkinter import ttk, messagebox
 
@@ -28,14 +30,35 @@ RUTA_BOVEDA = os.path.join(CARPETA_DATOS, "info.enc")
 # otro tiempo de espera.
 MINUTOS_INACTIVIDAD = 5
 MS_INACTIVIDAD = MINUTOS_INACTIVIDAD * 60 * 1000
+ANCHO_VENTANA = 990
+ALTO_VENTANA = 800
+MIN_ANCHO_VENTANA = 860
+MIN_ALTO_VENTANA = 570
+
+
+def habilitar_dpi_alto_en_windows():
+    """Marca el proceso como DPI-aware antes de crear la ventana Tk."""
+    if not sys.platform.startswith("win"):
+        return
+
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)
+        return
+    except Exception:
+        pass
+
+    try:
+        ctypes.windll.user32.SetProcessDPIAware()
+    except Exception:
+        pass
 
 
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Gestor de Contraseñas Local")
-        self.geometry("860x570")
-        self.minsize(720, 480)
+        self.geometry(f"{ANCHO_VENTANA}x{ALTO_VENTANA}")
+        self.minsize(MIN_ANCHO_VENTANA, MIN_ALTO_VENTANA)
 
         aplicar_estilos(self)
         self.configure(bg=COLORES["fondo"])
@@ -72,7 +95,7 @@ class App(tk.Tk):
 
     def _centrar_ventana(self):
         self.update_idletasks()
-        ancho, alto = 860, 570
+        ancho, alto = ANCHO_VENTANA, ALTO_VENTANA
         x = (self.winfo_screenwidth() // 2) - (ancho // 2)
         y = (self.winfo_screenheight() // 2) - (alto // 2)
         self.geometry(f"{ancho}x{alto}+{x}+{y}")
