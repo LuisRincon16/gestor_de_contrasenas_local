@@ -18,13 +18,13 @@ protegido con una contraseña maestra.
 cd gestor_contrasenas
 python -m venv entorno
 source entorno/bin/activate      # En Windows: entorno\Scripts\activate
-pip install -r requisitos.txt
+pip install -r requiremets.txt
 ```
 
 ## Ejecución
 
 ```bash
-python principal.py
+python main.py
 ```
 
 - La **primera vez** que se ejecuta (no existe `datos/info.enc`), el
