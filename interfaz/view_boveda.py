@@ -7,6 +7,7 @@ la lista de credenciales guardadas y permite agregar, editar y eliminar.
 
 import tkinter as tk
 from tkinter import ttk, messagebox
+import customtkinter as ctk
 
 from .dialogos import DialogoCredencial
 from .estilos import COLORES
@@ -28,6 +29,21 @@ class VistaBoveda(tk.Frame):
         ttk.Button(barra_superior, text="Cerrar sesión", style="Secundario.TButton", command=self._cerrar_sesion).pack(side="right")
         ttk.Button(barra_superior, text="Guardar ahora", style="Primario.TButton", command=self._guardar).pack(side="right", padx=8)
 
+        self.entrada_busqueda = ctk.CTkEntry(
+            barra_superior,
+            width=180,
+            height=38,
+            corner_radius=6,
+            border_width=1,
+            placeholder_text=" Buscar sitio...",
+            fg_color=COLORES["entry_fondo"],
+            border_color=COLORES["entry_borde"],
+            text_color=COLORES["texto"],
+            bg_color=COLORES["fondo"]
+        )
+        self.entrada_busqueda.pack(side="right", padx=(0, 2))
+        self.entrada_busqueda.bind("<KeyRelease>",lambda e: self._actualizar_tabla())
+
         marco_tabla = ttk.Frame(contenido, style="Tarjeta.TFrame", padding=1)
         marco_tabla.pack(fill="both", expand=True)
 
@@ -41,7 +57,19 @@ class VistaBoveda(tk.Frame):
         self.tabla.column("sitio", width=240)
         self.tabla.column("usuario", width=240)
         self.tabla.column("contrasena", width=160)
+
+        self.scroll = ctk.CTkScrollbar(
+            marco_tabla,
+            orientation="vertical",
+            command=self.tabla.yview,
+            fg_color=COLORES["scroll_fondo"],
+            button_color=COLORES["scroll_boton"],
+            button_hover_color=COLORES["primario_oscuro"]
+        )
+        self.tabla.configure(yscrollcommand=self.scroll.set)
+        self.scroll.pack(side="right", fill="y")
         self.tabla.pack(fill="both", expand=True, padx=1, pady=1)
+
         self.tabla.tag_configure("par", background=COLORES["fondo"])
         self.tabla.tag_configure("impar", background=COLORES["tarjeta"])
 
@@ -67,7 +95,14 @@ class VistaBoveda(tk.Frame):
 
     def _actualizar_tabla(self):
         self.tabla.delete(*self.tabla.get_children())
-        for indice, credencial in enumerate(self.boveda.listar_credenciales()):
+        texto = self.entrada_busqueda.get().strip().lower()
+        credenciales = self.boveda.listar_credenciales()
+        if texto:
+            credenciales = [
+                c for c in credenciales
+                if texto in c.sitio.strip().lower()
+            ]
+        for indice, credencial in enumerate(credenciales):
             contrasena_mostrada = credencial.contrasena if self.contrasenas_visibles else "•" * 8
             etiqueta = "par" if indice % 2 == 0 else "impar"
             self.tabla.insert(

@@ -26,6 +26,10 @@ PALETA_CLARA = {
     "texto_secundario": "#6B7280",
     "borde": "#E5E7EB",
     "blanco": "#FFFFFF",
+    "scroll_fondo": "#ECECEC",
+    "scroll_boton": "#5B4CF0",
+    "entry_fondo": "#FFFFFF",
+    "entry_borde": "#BFC5D2",
 }
 
 PALETA_OSCURA = {
@@ -41,6 +45,10 @@ PALETA_OSCURA = {
     "texto_secundario": "#9CA3AF",
     "borde": "#374151",
     "blanco": "#FFFFFF",
+    "scroll_fondo": "#1F2937",
+    "scroll_boton": "#6366F1",
+    "entry_fondo": "#1F2937",
+    "entry_borde": "#3B4A63", 
 }
 
 FUENTE = "Segoe UI"
