@@ -42,7 +42,6 @@ class VistaBoveda(tk.Frame):
         self.tabla.column("usuario", width=240)
         self.tabla.column("contrasena", width=160)
         self.tabla.pack(fill="both", expand=True, padx=1, pady=1)
-        self.tabla.bind("<Double-1>", lambda evento: self._editar_seleccionada())
         self.tabla.tag_configure("par", background=COLORES["fondo"])
         self.tabla.tag_configure("impar", background=COLORES["tarjeta"])
 
@@ -52,8 +51,15 @@ class VistaBoveda(tk.Frame):
         ttk.Button(barra_botones, text="Editar", style="Secundario.TButton", command=self._editar_seleccionada).pack(side="left", padx=8)
         ttk.Button(barra_botones, text="Eliminar", style="Peligro.TButton", command=self._eliminar_seleccionada).pack(side="left")
         ttk.Button(
+            barra_botones, text="📋 Copiar contraseña", style="Secundario.TButton", command=self._copiar_contrasena
+        ).pack(side="left", padx=8)
+        ttk.Button(
             barra_botones, text="👁  Mostrar/Ocultar contraseñas", style="Texto.TButton", command=self._alternar_contrasenas
         ).pack(side="right")
+
+        # Tambien se puede copiar la contraseña con doble clic sobre la
+        # columna correspondiente, ademas del boton de arriba.
+        self.tabla.bind("<Double-1>", self._al_hacer_doble_clic)
 
         self._actualizar_tabla()
 
@@ -77,6 +83,46 @@ class VistaBoveda(tk.Frame):
     def _id_seleccionado(self):
         seleccion = self.tabla.selection()
         return seleccion[0] if seleccion else None
+
+    def _al_hacer_doble_clic(self, evento):
+        # Si el doble clic fue sobre la columna de contraseña, copiarla
+        # directamente; en cualquier otro caso, abrir la edición como
+        # antes.
+        columna = self.tabla.identify_column(evento.x)
+        if columna == "#3":
+            self._copiar_contrasena()
+        else:
+            self._editar_seleccionada()
+
+    def _copiar_contrasena(self):
+        id_credencial = self._id_seleccionado()
+        if not id_credencial:
+            messagebox.showinfo("Sin selección", "Selecciona una credencial primero.")
+            return
+        credencial = self.boveda.obtener_credencial(id_credencial)
+
+        ventana = self.ventana_principal
+        ventana.clipboard_clear()
+        ventana.clipboard_append(credencial.contrasena)
+
+        # Por seguridad, la contraseña se borra sola del portapapeles a
+        # los 20 segundos, pero solo si el usuario no copió otra cosa
+        # encima mientras tanto.
+        SEGUNDOS_LIMPIEZA = 20
+
+        def _limpiar_portapapeles():
+            try:
+                if ventana.clipboard_get() == credencial.contrasena:
+                    ventana.clipboard_clear()
+            except tk.TclError:
+                pass  # el portapapeles ya estaba vacío
+
+        ventana.after(SEGUNDOS_LIMPIEZA * 1000, _limpiar_portapapeles)
+        messagebox.showinfo(
+            "Copiado",
+            f"Contraseña de «{credencial.sitio}» copiada al portapapeles.\n"
+            f"Se borrará sola en {SEGUNDOS_LIMPIEZA} segundos.",
+        )
 
     # ------------------------------------------------------------------
 
